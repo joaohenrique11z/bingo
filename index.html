@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roleta Lendária</title>
+<style>
+    body {
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: radial-gradient(circle at top, #0f172a, #020617);
+        font-family: Arial, sans-serif;
+        color: white;
+        overflow: hidden;
+    }
+
+    .container {
+        display: flex;
+        gap: 40px;
+        align-items: center;
+    }
+
+    canvas {
+        background: #000;
+        border-radius: 50%;
+        box-shadow: 0 0 40px #22c55e, inset 0 0 30px #16a34a;
+    }
+
+    .side {
+        width: 200px;
+        max-height: 500px;
+        overflow-y: auto;
+        padding: 10px;
+        border: 2px solid #22c55e;
+        border-radius: 10px;
+        background: rgba(0,0,0,0.5);
+    }
+
+    h2 {
+        text-align: center;
+        margin: 0 0 10px 0;
+    }
+
+    button {
+        position: absolute;
+        bottom: 40px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 15px 40px;
+        font-size: 20px;
+        border: none;
+        border-radius: 30px;
+        background: linear-gradient(45deg, #22c55e, #4ade80);
+        color: black;
+        cursor: pointer;
+        box-shadow: 0 0 20px #22c55e;
+        transition: 0.3s;
+        z-index: 2;
+    }
+
+    button:hover {
+        transform: translateX(-50%) scale(1.1);
+    }
+
+    .drawn {
+        background: #22c55e;
+        margin: 5px 0;
+        padding: 8px;
+        border-radius: 6px;
+        text-align: center;
+        font-weight: bold;
+    }
+
+    /* POPUP */
+    .popup {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        display: none;
+        z-index: 10;
+    }
+
+    .popup.show {
+        display: block;
+        animation: fadeIn 0.3s ease;
+    }
+
+    .box {
+        padding: 40px 80px;
+        font-size: 60px;
+        font-weight: bold;
+        color: #22c55e;
+        border: 4px solid #22c55e;
+        border-radius: 15px;
+        text-align: center;
+        background: rgba(0,0,0,0.8);
+        box-shadow: 0 0 40px #22c55e;
+        animation: glow 1s infinite alternate, rotateBox 1s ease;
+    }
+
+    @keyframes glow {
+        from { box-shadow: 0 0 20px #22c55e; }
+        to { box-shadow: 0 0 60px #22c55e; }
+    }
+
+    @keyframes rotateBox {
+        from { transform: rotate(0deg) scale(0.5); opacity: 0; }
+        to { transform: rotate(360deg) scale(1); opacity: 1; }
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <canvas id="wheel" width="500" height="500"></canvas>
+
+    <div class="side">
+        <h2>Sorteados</h2>
+        <div id="drawnList"></div>
+    </div>
+</div>
+
+<div class="popup" id="popup">
+    <div class="box" id="popupNumber"></div>
+</div>
+
+<button onclick="spin()">GIRAR</button>
+
+<script>
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+
+let numbers = Array.from({length: 60}, (_, i) => i + 1);
+let drawnNumbers = [];
+let angle = 0;
+let spinning = false;
+
+function drawWheel() {
+    const slice = (2 * Math.PI) / numbers.length;
+
+    numbers.forEach((num, i) => {
+        const start = i * slice;
+        const end = start + slice;
+
+        ctx.beginPath();
+        ctx.moveTo(250, 250);
+        ctx.arc(250, 250, 250, start + angle, end + angle);
+        ctx.fillStyle = `hsl(${i * 6}, 100%, 50%)`;
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(250, 250);
+        ctx.rotate(start + slice / 2 + angle);
+        ctx.fillStyle = '#000';
+        ctx.font = 'bold 16px Arial';
+        ctx.fillText(num, 170, 5);
+        ctx.restore();
+    });
+}
+
+function updateDrawnList() {
+    const list = document.getElementById('drawnList');
+    list.innerHTML = '';
+
+    drawnNumbers.forEach(num => {
+        const div = document.createElement('div');
+        div.classList.add('drawn');
+        div.innerText = num;
+        list.appendChild(div);
+    });
+}
+
+function showPopup(number) {
+    const popup = document.getElementById('popup');
+    const popupNumber = document.getElementById('popupNumber');
+
+    popupNumber.innerText = number;
+    popup.classList.add('show');
+
+    setTimeout(() => {
+        popup.classList.remove('show');
+    }, 7000);
+}
+
+function spin() {
+    if (spinning || numbers.length === 0) return;
+
+    spinning = true;
+
+    let spinTime = 3000;
+    let start = null;
+
+    function animate(timestamp) {
+        if (!start) start = timestamp;
+        let progress = timestamp - start;
+
+        angle += 0.3;
+        ctx.clearRect(0, 0, 500, 500);
+        drawWheel();
+
+        if (progress < spinTime) {
+            requestAnimationFrame(animate);
+        } else {
+            finishSpin();
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+
+function finishSpin() {
+    const slice = (2 * Math.PI) / numbers.length;
+    const index = Math.floor((2 * Math.PI - (angle % (2 * Math.PI))) / slice) % numbers.length;
+
+    const selected = numbers[index];
+
+    drawnNumbers.push(selected);
+    numbers.splice(index, 1);
+
+    updateDrawnList();
+    showPopup(selected);
+
+    spinning = false;
+}
+
+drawWheel();
+</script>
+
+</body>
+</html>
